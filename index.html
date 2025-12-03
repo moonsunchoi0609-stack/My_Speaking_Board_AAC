@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>나의 말하기 판 (Web AAC)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #F0F9FF; /* Light Blue background */
+            touch-action: manipulation; /* Prevent double-tap zoom */
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* Custom scrollbar for card grid */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .aac-card {
+            transition: all 0.1s ease-out;
+            user-select: none;
+        }
+        .aac-card:active {
+            transform: scale(0.95);
+            background-color: #e2e8f0;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- 1. Header & Sentence Bar Area -->
+    <header class="bg-white shadow-md p-4 shrink-0 z-10">
+        <div class="max-w-4xl mx-auto w-full">
+            <div class="flex justify-between items-center mb-3">
+                <h1 class="text-2xl font-jua text-sky-600 flex items-center">
+                    <span class="text-3xl mr-2">🗣️</span> 나의 말하기 판
+                </h1>
+                <div class="flex space-x-2">
+                    <button onclick="clearSentence()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-bold hover:bg-gray-300 transition text-sm">
+                        지우기 ⌫
+                    </button>
+                    <button onclick="speakSentence()" class="px-6 py-2 bg-sky-500 text-white rounded-lg font-bold shadow-sm hover:bg-sky-600 transition flex items-center animate-pulse-slow">
+                        <span>전체 말하기</span>
+                        <span class="ml-2">🔊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sentence Display Area -->
+            <div class="w-full min-h-[80px] bg-sky-50 border-2 border-sky-200 rounded-2xl flex items-center px-4 py-2 overflow-x-auto whitespace-nowrap custom-scrollbar relative">
+                <div id="sentence-container" class="flex items-center space-x-2 w-full">
+                    <span id="placeholder-text" class="text-gray-400 font-jua text-lg select-none">카드를 눌러 문장을 만들어보세요.</span>
+                    <!-- Selected cards will appear here -->
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. Main Content Area -->
+    <main class="flex-1 flex max-w-4xl mx-auto w-full overflow-hidden">
+        
+        <!-- Sidebar: Categories -->
+        <nav class="w-24 md:w-32 bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-y-auto custom-scrollbar">
+            <!-- Categories will be injected by JS -->
+            <div id="category-list" class="flex flex-col p-2 space-y-2">
+                <!-- Example Structure -->
+                <!-- <button class="p-3 rounded-xl bg-sky-100 text-sky-800 font-bold text-center text-sm md:text-base hover:bg-sky-200 transition">
+                    인사
+                </button> -->
+            </div>
+        </nav>
+
+        <!-- Main Grid: AAC Cards -->
+        <section class="flex-1 bg-gray-50 p-4 overflow-y-auto custom-scrollbar relative">
+            <div id="card-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 pb-20">
+                <!-- Cards will be injected by JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- 3. Footer / Status -->
+    <footer class="bg-white border-t p-2 text-center text-xs text-gray-400 shrink-0">
+        Web AAC Board for IEP Support | 데이터 출처: 의사소통 및 자립생활 교육과정
+    </footer>
+
+    <script>
+        // --- 1. Data Structure (Based on Knowledge Base Categories) ---
+        const aacData = {
+            "인사/표현": {
+                color: "bg-amber-100 text-amber-900 border-amber-200",
+                icon: "👋",
+                items: [
+                    { text: "안녕하세요", icon: "🙇" },
+                    { text: "안녕", icon: "👋" },
+                    { text: "네", icon: "🙆‍♂️" },
+                    { text: "아니요", icon: "🙅‍♂️" },
+                    { text: "고마워요", icon: "💖" },
+                    { text: "미안해요", icon: "🙏" },
+                    { text: "도와주세요", icon: "🆘" },
+                    { text: "잘 했어요", icon: "👍" },
+                    { text: "축하해요", icon: "🎉" }
+                ]
+            },
+            "감정/상태": {
+                color: "bg-pink-100 text-pink-900 border-pink-200",
+                icon: "😊",
+                items: [
+                    { text: "좋아요", icon: "😄" },
+                    { text: "싫어요", icon: "😠" },
+                    { text: "아파요", icon: "🤕" },
+                    { text: "슬퍼요", icon: "😢" },
+                    { text: "화나요", icon: "😡" },
+                    { text: "무서워요", icon: "😱" },
+                    { text: "심심해요", icon: "😑" },
+                    { text: "배고파요", icon: "🤤" },
+                    { text: "목말라요", icon: "🥛" },
+                    { text: "피곤해요", icon: "😴" }
+                ]
+            },
+            "학교 생활": {
+                color: "bg-emerald-100 text-emerald-900 border-emerald-200",
+                icon: "🏫",
+                items: [
+                    { text: "선생님", icon: "👩‍🏫" },
+                    { text: "화장실", icon: "🚽" },
+                    { text: "물", icon: "💧" },
+                    { text: "밥", icon: "🍚" },
+                    { text: "공부", icon: "📚" },
+                    { text: "놀이", icon: "🧸" },
+                    { text: "집에 갈래요", icon: "🏠" },
+                    { text: "주세요", icon: "🤲" },
+                    { text: "기다려요", icon: "⏳" },
+                    { text: "앉아요", icon: "🪑" }
+                ]
+            },
+            "활동/장소": {
+                color: "bg-blue-100 text-blue-900 border-blue-200",
+                icon: "🏃",
+                items: [
+                    { text: "먹어요", icon: "🥄" },
+                    { text: "마셔요", icon: "🥤" },
+                    { text: "씻어요", icon: "🧼" },
+                    { text: "입어요", icon: "👕" },
+                    { text: "벗어요", icon: "👖" },
+                    { text: "가요", icon: "🚶" },
+                    { text: "와요", icon: "🏃" },
+                    { text: "봐요", icon: "👀" },
+                    { text: "들어요", icon: "👂" },
+                    { text: "자요", icon: "💤" }
+                ]
+            }
+        };
+
+        // --- 2. State Management ---
+        let currentCategory = "인사/표현";
+        let sentence = [];
+
+        // --- 3. DOM Elements ---
+        const categoryListEl = document.getElementById('category-list');
+        const cardGridEl = document.getElementById('card-grid');
+        const sentenceContainerEl = document.getElementById('sentence-container');
+        const placeholderTextEl = document.getElementById('placeholder-text');
+
+        // --- 4. Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initSpeech(); // Initialize TTS voices
+            renderCategories();
+            renderCards(currentCategory);
+        });
+
+        // --- 5. Rendering Functions ---
+        function renderCategories() {
+            categoryListEl.innerHTML = '';
+            Object.keys(aacData).forEach(catName => {
+                const cat = aacData[catName];
+                const isActive = currentCategory === catName;
+                
+                const btn = document.createElement('button');
+                btn.className = `p-3 rounded-xl mb-2 flex flex-col items-center justify-center transition-all duration-200 ${
+                    isActive 
+                    ? 'bg-sky-600 text-white shadow-lg scale-105 font-bold ring-2 ring-sky-300' 
+                    : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                }`;
+                btn.onclick = () => {
+                    currentCategory = catName;
+                    renderCategories(); // Re-render to update active state
+                    renderCards(catName);
+                };
+                
+                btn.innerHTML = `
+                    <span class="text-2xl mb-1">${cat.icon}</span>
+                    <span class="text-xs md:text-sm whitespace-nowrap">${catName}</span>
+                `;
+                categoryListEl.appendChild(btn);
+            });
+        }
+
+        function renderCards(categoryName) {
+            cardGridEl.innerHTML = '';
+            const category = aacData[categoryName];
+            
+            // Animation class for fading in
+            cardGridEl.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 pb-20 opacity-0 transition-opacity duration-300";
+            
+            setTimeout(() => {
+                cardGridEl.className = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 pb-20 opacity-100 transition-opacity duration-300";
+            }, 50);
+
+            category.items.forEach(item => {
+                const card = document.createElement('button');
+                // Using category specific colors
+                const colorClass = category.color; 
+                
+                card.className = `aac-card h-32 md:h-40 rounded-2xl border-2 shadow-sm flex flex-col items-center justify-center bg-white hover:shadow-md ${colorClass.replace('bg-', 'hover:bg-opacity-50 ')}`;
+                
+                card.innerHTML = `
+                    <span class="text-4xl md:text-5xl mb-2 filter drop-shadow-sm">${item.icon}</span>
+                    <span class="font-jua text-lg md:text-xl text-gray-700">${item.text}</span>
+                `;
+                
+                card.onclick = () => handleCardClick(item);
+                cardGridEl.appendChild(card);
+            });
+        }
+
+        function updateSentenceDisplay() {
+            // Remove all existing word chips (keep placeholder if empty)
+            const chips = sentenceContainerEl.querySelectorAll('.word-chip');
+            chips.forEach(chip => chip.remove());
+
+            if (sentence.length === 0) {
+                placeholderTextEl.style.display = 'block';
+            } else {
+                placeholderTextEl.style.display = 'none';
+                
+                sentence.forEach((item, index) => {
+                    const chip = document.createElement('div');
+                    chip.className = "word-chip flex items-center bg-white border border-sky-300 rounded-full px-4 py-2 shadow-sm shrink-0 animate-pop-in";
+                    chip.innerHTML = `
+                        <span class="mr-2 text-xl">${item.icon}</span>
+                        <span class="font-bold text-gray-800">${item.text}</span>
+                    `;
+                    // Click a word to remove it from sentence
+                    chip.onclick = () => {
+                        sentence.splice(index, 1);
+                        updateSentenceDisplay();
+                    };
+                    sentenceContainerEl.appendChild(chip);
+                });
+                
+                // Auto scroll to right
+                sentenceContainerEl.parentElement.scrollLeft = sentenceContainerEl.parentElement.scrollWidth;
+            }
+        }
+
+        // --- 6. Logic & Interaction ---
+        function handleCardClick(item) {
+            // 1. Speak immediately (AAC feedback)
+            speakText(item.text);
+            
+            // 2. Add to sentence
+            sentence.push(item);
+            updateSentenceDisplay();
+        }
+
+        function clearSentence() {
+            sentence = [];
+            updateSentenceDisplay();
+        }
+
+        function speakSentence() {
+            if (sentence.length === 0) return;
+            
+            const fullText = sentence.map(item => item.text).join(' ');
+            speakText(fullText);
+        }
+
+        // --- 7. Text-to-Speech (Web Speech API) ---
+        function initSpeech() {
+            // Trigger voice loading
+            window.speechSynthesis.getVoices();
+        }
+
+        function speakText(text) {
+            // Cancel any current speech
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ko-KR'; // Korean
+            utterance.rate = 0.9; // Slightly slower for clarity
+            utterance.pitch = 1.0;
+            
+            // Try to select a Korean voice if available
+            const voices = window.speechSynthesis.getVoices();
+            const korVoice = voices.find(v => v.lang.includes('ko'));
+            if (korVoice) utterance.voice = korVoice;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+    </script>
+    <style>
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .animate-pulse-slow {
+            animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .8; }
+        }
+    </style>
+</body>
+</html>
